@@ -1,16 +1,10 @@
 name = "glm_stackable_config"
-version = "1.0.0"
+version = "1.0.1"
 
-# Fill out these fields if you intend to generate HTML documentation or publish
-# your project to the Hex package manager.
-#
-# description = ""
-# licences = ["Apache-2.0"]
-# repository = { type = "github", user = "", repo = "" }
-# links = [{ title = "Website", href = "" }]
-#
-# For a full reference of all the available options, you can have a look at
-# https://gleam.run/writing-gleam/gleam-toml/.
+description = "Library to read stackable toml files."
+licences = ["Apache-2.0"]
+repository = { type = "github", user = "toddg", repo = "git@github.com:ToddG/glm_stackable_toml.git" }
+links = [{ title = "Website", href = "https://github.com/ToddG/glm_stackable_toml" }]
 
 [dependencies]
 gleam_stdlib = ">= 1.0.0 and < 2.0.0"

@@ -11,6 +11,7 @@ pub type StackableError {
   UnableToGetBaseTable2(Nil)
   UnableToGetBasePath(Dict(String, Toml))
   UnableToRebaseFoundWrongType(Toml)
+  UnableToGetItemWithTempKey(String, Nil)
 }
 
 /// merge old and new dictionaries with the following custom rules:
@@ -89,6 +90,22 @@ fn do_rebase(
         table
         |> do_rebase(old, _)
         |> result.map(fn(rtable) { #(k, rtable |> tom.Table) })
+      }
+      _, Ok(Array(items)) -> {
+        let temp_key = k <> "_rebase"
+        items
+        |> list.map(fn(item) {
+          // push toml into a dict
+          do_rebase(old, [#(temp_key, item)] |> dict.from_list)
+          |> result.try(fn(rebased) {
+            // extract toml from dict
+            rebased
+            |> dict.get(temp_key)
+            |> result.map_error(UnableToGetItemWithTempKey(temp_key, _))
+          })
+        })
+        |> result.all
+        |> result.map(fn(ritems) { #(k, ritems |> tom.Array) })
       }
       _, Ok(toml) -> {
         #(k, toml) |> Ok
