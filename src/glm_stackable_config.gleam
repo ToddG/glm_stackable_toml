@@ -6,12 +6,11 @@ import tom.{type Toml, Array, ArrayOfTables, InlineTable, String, Table}
 pub const const_base_path = "_base_"
 
 pub type StackableError {
-  UnableToGetValueFromNew(String, Nil)
-  UnableToGetBaseTable(String, Toml)
-  UnableToGetBaseTable2(Nil)
-  UnableToGetBasePath(Dict(String, Toml))
-  UnableToRebaseFoundWrongType(Toml)
-  UnableToGetItemWithTempKey(String, Nil)
+  UnableToRebaseFoundWrongType(String, Toml)
+  UnableToRebaseTableFoundWrongType(String, List(String), Toml)
+  UnableToRebaseTableNothingFound(String, List(String))
+  UnableToRebaseNothingFound(String, Dict(String, Toml))
+  UnableToRebaseNothingFoundForTempKey(String, Nil)
 }
 
 /// merge old and new dictionaries with the following custom rules:
@@ -66,14 +65,15 @@ fn do_rebase(
     }
     True -> {
       case dict.get(new, const_base_path) {
-        Error(_) -> Error(UnableToGetBasePath(new))
+        Error(_) -> Error(UnableToRebaseNothingFound(const_base_path, new))
         Ok(String(base_path)) -> {
           case rebase_table(old, new, base_path) {
             Ok(rebased) -> rebased |> Ok
             Error(e) -> Error(e)
           }
         }
-        Ok(bad) -> Error(UnableToRebaseFoundWrongType(bad))
+        Ok(wrong_type) ->
+          Error(UnableToRebaseFoundWrongType(const_base_path, wrong_type))
       }
     }
   })
@@ -101,7 +101,10 @@ fn do_rebase(
             // extract toml from dict
             rebased
             |> dict.get(temp_key)
-            |> result.map_error(UnableToGetItemWithTempKey(temp_key, _))
+            |> result.map_error(UnableToRebaseNothingFoundForTempKey(
+              temp_key,
+              _,
+            ))
           })
         })
         |> result.all
@@ -110,7 +113,7 @@ fn do_rebase(
       _, Ok(toml) -> {
         #(k, toml) |> Ok
       }
-      _, Error(e) -> Error(UnableToGetValueFromNew(k, e))
+      _, Error(_) -> Error(UnableToRebaseNothingFound(k, rebased))
     }
   })
   |> result.all
@@ -126,7 +129,12 @@ fn rebase_table(
     Ok(Table(base_table)) -> {
       merge(base_table, new) |> Ok
     }
-    Ok(bad) -> Error(UnableToGetBaseTable(old_path, bad))
-    Error(e) -> Error(UnableToGetBaseTable2(e))
+    Ok(wrong_type) ->
+      Error(UnableToRebaseTableFoundWrongType(
+        old_path,
+        dict.keys(old),
+        wrong_type,
+      ))
+    Error(_) -> Error(UnableToRebaseTableNothingFound(old_path, dict.keys(old)))
   }
 }

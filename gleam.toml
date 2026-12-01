@@ -1,10 +1,10 @@
 name = "glm_stackable_config"
-version = "1.0.1"
+version = "1.0.2"
 
 description = "Library to read stackable toml files."
 licences = ["Apache-2.0"]
-repository = { type = "github", user = "toddg", repo = "git@github.com:ToddG/glm_stackable_toml.git" }
-links = [{ title = "Website", href = "https://github.com/ToddG/glm_stackable_toml" }]
+repository = { type = "github", user = "toddg", repo = "glm_stackable_toml.git" }
+links = [{ title = "Website", href = "https://glm-stackable-config.hexdocs.pm" }]
 
 [dependencies]
 gleam_stdlib = ">= 1.0.0 and < 2.0.0"
