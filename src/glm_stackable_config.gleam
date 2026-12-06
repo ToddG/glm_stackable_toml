@@ -127,7 +127,7 @@ fn rebase_table(
 ) -> Result(Dict(String, Toml), StackableError) {
   case dict.get(old, old_path) {
     Ok(Table(base_table)) -> {
-      merge(base_table, new) |> Ok
+      merge(base_table, new) |> remove_processed_path(old_path) |> Ok
     }
     Ok(wrong_type) ->
       Error(UnableToRebaseTableFoundWrongType(
@@ -137,4 +137,13 @@ fn rebase_table(
       ))
     Error(_) -> Error(UnableToRebaseTableNothingFound(old_path, dict.keys(old)))
   }
+}
+
+fn remove_processed_path(
+  dict: Dict(String, Toml),
+  old_path: String,
+) -> Dict(String, Toml) {
+  let old_path_toml = old_path |> tom.String
+  dict
+  |> dict.filter(fn(k, v) { !{ k == const_base_path && v == old_path_toml } })
 }

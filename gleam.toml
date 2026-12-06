@@ -1,5 +1,5 @@
 name = "glm_stackable_config"
-version = "1.0.2"
+version = "1.1.0"
 
 description = "Library to read stackable toml files."
 licences = ["Apache-2.0"]
