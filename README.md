@@ -1,5 +1,7 @@
 # glm_stackable_config
 
+This is a simple library to enable stackable toml configuration files.
+
 [![Package Version](https://img.shields.io/hexpm/v/glm_stackable_config)](https://hex.pm/packages/glm_stackable_config)
 [![Hex Docs](https://img.shields.io/badge/hex-docs-ffaff3)](https://glm-stackable-config.hexdocs.pm/)
 
@@ -11,42 +13,63 @@ import glm_stackable_config as gsc
 import tom
 
 pub fn main() -> Nil {
-
-  // merge config3 onto config2 onto config1
-  use wibble_toml <- result.try({
-    "config1.toml"
+  let assert Ok(a) =
+    "
+    [a]
+    a = 1
+  "
     |> tom.parse
-    |> gsc.merge(tom.parse("config2.toml")) // config2 values overwrite config1
-    |> gsc.merge(tom.parse("config3.toml")) // config3 values overwrite config2
-  })
 
-  // TODO: provide better examples
-  // define some cool base configs and then
-  // reference them in subsequent configs
-  use base <- result.try(tom.parse("base.toml"))
-  use wobble_toml <- result.try({
-    gsc.rebase(base, tom.parse("configX.toml"))
-  })
+  let assert Ok(b) =
+    "
+    [b]
+    b = 2
+  "
+    |> tom.parse
 
-  // Now either transform the toml into a gleam record, or use
-  // it directly via tom.get_{int|float|string|bool}() functions.
+  // EXAMPLE 1 : merge two tomls
+  echo a
+  echo b
+  echo gsc.merge(a, b)
+  // dict.from_list([#("a", Table(dict.from_list([#("a", Int(1))])))])
+  // dict.from_list([#("b", Table(dict.from_list([#("b", Int(2))])))])
+  // dict.from_list([#("a", Table(dict.from_list([#("a", Int(1))]))), #("b", Table(dict.from_list([#("b", Int(2))])))])
 
-  // See tests for further use cases, especially the `reduce_test()`. This
-  // is really the sweet spot for this library, and the use case it was written
-  // for:
-  //
-  // Given an array of dictionaries, that have multiple _base_ references,
-  // assemble a final result that both merges all the previous dictionaries,
-  // but that also rebases any _base_ references:
-  //
-  //      [a1, a2, a3]
-  //      |> list.reduce(fn(acc, x) {
-  //        gsc.merge(acc, x)
-  //        |> gsc.rebase(acc, _)
-  //        |> result.unwrap(dict.from_list([]))
-  //      })
+  // EXAMPLE 2 : rebase one toml onto another
+  let assert Ok(b2) =
+    "
+    [b]
+    _base_ = \"a\"
+    b = 2
+  "
+    |> tom.parse
+  echo a
+  echo b2
+  let assert Ok(r2) = gsc.rebase(a, b2)
+  echo r2
+  // dict.from_list([#("a", Table(dict.from_list([#("a", Int(1))])))])
+  // dict.from_list([#("b", Table(dict.from_list([#("_base_", String("a")), #("b", Int(2))])))])
+  // dict.from_list([#("b", Table(dict.from_list([#("a", Int(1)), #("b", Int(2))])))])
+
+  Nil
 }
+
 ```
+## Rules
+
+This library is _simple_. Configurations are _complex_. This library intentionally does not
+attempt to solve all of the complicated situations that arise when composing a graph. The
+following rules/assumptions apply:
+
+### 1. Tables are Merged
+### 2. Lists are Appended
+
+If you need different behavior, then you can either re-shape your config to match
+these rules, or submit a patch that enables user defined merge behavior. For instance,
+if you need lists to be overwritten, then stuff them into a table and the list field
+will be overwritten. If you need a table to not be overwritten, then stuff it into
+a list. Obviously, these ideas are hacks, but they seem to suffice for my needs :-).
+
 
 Further documentation can be found at <https://glm-stackable-config.hexdocs.pm/>.
 

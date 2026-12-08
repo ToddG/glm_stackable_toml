@@ -3,7 +3,7 @@ import gleam/list
 import gleam/result
 import gleeunit
 import glm_stackable_config as gsc
-import tom.{Array, Int, String, Table}
+import tom.{Array, Int, Table}
 
 pub fn main() -> Nil {
   gleeunit.main()
@@ -40,257 +40,259 @@ pub fn array_test() {
   assert gsc.merge(lhs, rhs) == expected
 }
 
-pub fn table_test() {
-  let lhs =
-    dict.from_list([
-      #(
-        "a",
-        tom.Table(
-          dict.from_list([
-            #("a", tom.Int(1)),
-            #(
-              "b",
-              tom.Table(
-                dict.from_list([#("c0", tom.Int(0)), #("c1", tom.Int(1))]),
-              ),
-            ),
-          ]),
-        ),
-      ),
-    ])
-  let rhs =
-    dict.from_list([
-      #(
-        "a",
-        tom.Table(
-          dict.from_list([
-            #("a2", tom.Int(2)),
-            #("b", tom.Table(dict.from_list([#("c2", tom.Int(2))]))),
-          ]),
-        ),
-      ),
-    ])
-  let expected =
-    dict.from_list([
-      #(
-        "a",
-        tom.Table(
-          dict.from_list([
-            #("a", tom.Int(1)),
-            #("a2", tom.Int(2)),
-            #(
-              "b",
-              tom.Table(
-                dict.from_list([
-                  #("c0", tom.Int(0)),
-                  #("c1", tom.Int(1)),
-                  #("c2", tom.Int(2)),
-                ]),
-              ),
-            ),
-          ]),
-        ),
-      ),
-    ])
+pub fn merge_table_test() {
+  let assert Ok(lhs) =
+    "
+    [a]
+    a = 1
+    b = {
+      c0 = 0,
+      c1 = 1
+    }
+  "
+    |> tom.parse
+  let assert Ok(rhs) =
+    "
+    [a]
+    a2 = 2
+    b = {
+      c2 = 2
+    }
+  "
+    |> tom.parse
+  let assert Ok(expected) =
+    "
+    [a]
+    a = 1
+    a2 = 2
+    b = {
+      c0 = 0,
+      c1 = 1,
+      c2 = 2
+    }
+  "
+    |> tom.parse
   assert gsc.merge(lhs, rhs) == expected
 }
 
-pub fn array_of_tables_test() {
-  let lhs =
-    dict.from_list([
-      #(
-        "a",
-        tom.ArrayOfTables([
-          dict.from_list([
-            #("a", tom.Int(1)),
-            #(
-              "b",
-              tom.Table(
-                dict.from_list([#("c0", tom.Int(0)), #("c1", tom.Int(1))]),
-              ),
-            ),
-          ]),
-          dict.from_list([
-            #("a", tom.Int(1)),
-            #(
-              "b",
-              tom.Table(
-                dict.from_list([#("c0", tom.Int(0)), #("c1", tom.Int(1))]),
-              ),
-            ),
-          ]),
-        ]),
-      ),
-    ])
+pub fn merge_array_of_tables_test() {
+  let assert Ok(lhs) =
+    "
+    [a]
+    a = [
+      {
+        b = 1,
+        c = {
+          d = 0,
+        },
+      }
+    ]
+  "
+    |> tom.parse
+  let assert Ok(rhs) =
+    "
+    [a]
+    a = [
+      {
+        e = 1,
+        f = {
+          g = 0,
+        },
+      }
+    ]
+  "
+    |> tom.parse
+  let assert Ok(expected) =
+    "
+    [a]
+    a = [
+      {
+        b = 1,
+        c = {
+          d = 0,
+        },
+      },
+      {
+        e = 1,
+        f = {
+          g = 0,
+        },
+      }
+    ]
+  "
+    |> tom.parse
 
-  let rhs =
-    dict.from_list([
-      #(
-        "a",
-        tom.ArrayOfTables([
-          dict.from_list([
-            #("a", tom.Int(1)),
-            #(
-              "b",
-              tom.Table(
-                dict.from_list([#("c0", tom.Int(0)), #("c1", tom.Int(1))]),
-              ),
-            ),
-          ]),
-          dict.from_list([
-            #("a", tom.Int(1)),
-            #(
-              "b",
-              tom.Table(
-                dict.from_list([#("c0", tom.Int(0)), #("c1", tom.Int(1))]),
-              ),
-            ),
-          ]),
-        ]),
-      ),
-    ])
-
-  let expected =
-    dict.from_list([
-      #(
-        "a",
-        tom.ArrayOfTables([
-          dict.from_list([
-            #("a", tom.Int(1)),
-            #(
-              "b",
-              tom.Table(
-                dict.from_list([#("c0", tom.Int(0)), #("c1", tom.Int(1))]),
-              ),
-            ),
-          ]),
-          dict.from_list([
-            #("a", tom.Int(1)),
-            #(
-              "b",
-              tom.Table(
-                dict.from_list([#("c0", tom.Int(0)), #("c1", tom.Int(1))]),
-              ),
-            ),
-          ]),
-          dict.from_list([
-            #("a", tom.Int(1)),
-            #(
-              "b",
-              tom.Table(
-                dict.from_list([#("c0", tom.Int(0)), #("c1", tom.Int(1))]),
-              ),
-            ),
-          ]),
-          dict.from_list([
-            #("a", tom.Int(1)),
-            #(
-              "b",
-              tom.Table(
-                dict.from_list([#("c0", tom.Int(0)), #("c1", tom.Int(1))]),
-              ),
-            ),
-          ]),
-        ]),
-      ),
-    ])
   assert gsc.merge(lhs, rhs) == expected
 }
 
 pub fn no_rebase_test() {
-  let base =
-    dict.from_list([
-      #(
-        "a",
-        tom.Table(
-          dict.from_list([
-            #("a1", tom.Int(1)),
-            #("a2", tom.Int(2)),
-            #("a3", tom.Int(3)),
-            #("a4", tom.Int(4)),
-            #("b", tom.Int(5)),
-          ]),
-        ),
-      ),
-    ])
-  let t1 =
-    dict.from_list([
-      #(
-        "a",
-        tom.Table(
-          dict.from_list([
-            #("a", tom.Int(1)),
-            #(
-              "b",
-              tom.Table(
-                dict.from_list([#("c0", tom.Int(0)), #("c1", tom.Int(1))]),
-              ),
-            ),
-          ]),
-        ),
-      ),
-    ])
-
+  let assert Ok(base) =
+    "
+    [a]
+    a = {
+      a0 = 0,
+      a1 = 1,
+    }
+  "
+    |> tom.parse
+  let assert Ok(t1) =
+    "
+    [b]
+    b = {
+      b0 = 0,
+      b1 = {
+        c0 = 0,
+        c1 = 1
+      }
+    }
+  "
+    |> tom.parse
   assert gsc.rebase(base, t1) == Ok(t1)
 }
 
-pub fn rebase_test() {
-  let base =
-    dict.from_list([
-      #(
-        "wibble",
-        tom.Table(
-          dict.from_list([
-            #("a1", tom.Int(1)),
-            #("a2", tom.Int(2)),
-            #("a3", tom.Int(3)),
-            #("a4", tom.Int(4)),
-            #("b", tom.Int(5)),
-          ]),
-        ),
-      ),
-    ])
-  let t1 =
-    dict.from_list([
-      #(
-        "a",
-        tom.Table(
-          dict.from_list([
-            #("_base_", tom.String("wibble")),
-            #(
-              "b",
-              tom.Table(
-                dict.from_list([#("c0", tom.Int(0)), #("c1", tom.Int(1))]),
-              ),
-            ),
-          ]),
-        ),
-      ),
-    ])
+pub fn rebase_01_test() {
+  let assert Ok(base) =
+    "
+    [common]
+    a0 = 0
+  "
+    |> tom.parse
+  let assert Ok(t1) =
+    "
+    [b]
+    _base_ = \"common\"
+  "
+    |> tom.parse
+  let assert Ok(expected) =
+    "
+    [b]
+    a0 = 0
+  "
+    |> tom.parse
+  assert gsc.rebase(base, t1) == Ok(expected)
+}
 
-  let expected =
-    dict.from_list([
-      #(
-        "a",
-        tom.Table(
-          dict.from_list([
-            // "a" is the path to the base table in the 'old' dict
-            #("_base_", tom.String("wibble")),
-            #("a1", tom.Int(1)),
-            #("a2", tom.Int(2)),
-            #("a3", tom.Int(3)),
-            #("a4", tom.Int(4)),
-            #(
-              "b",
-              tom.Table(
-                dict.from_list([#("c0", tom.Int(0)), #("c1", tom.Int(1))]),
-              ),
-            ),
-          ]),
-        ),
-      ),
-    ])
+pub fn rebase_02_test() {
+  let assert Ok(base) =
+    "
+    [wibble]
+    wobble = {
+      a0 = 0
+    }
+  "
+    |> tom.parse
+  let assert Ok(t1) =
+    "
+    [b]
+    _base_ = \"wibble.wobble\"
+  "
+    |> tom.parse
+  let assert Ok(expected) =
+    "
+    [b]
+    a0 = 0
+  "
+    |> tom.parse
+  assert gsc.rebase(base, t1) == Ok(expected)
+}
 
+pub fn rebase_03_test() {
+  let assert Ok(base) =
+    "
+    [wibble]
+    z = 1
+    wobble = {
+      a0 = 0
+    }
+  "
+    |> tom.parse
+  let assert Ok(t1) =
+    "
+    [b]
+    q = 1
+    c = {
+      _base_ = \"wibble.wobble\",
+      a0 = 1,
+      a1 = 1
+    }
+  "
+    |> tom.parse
+  let assert Ok(expected) =
+    "
+    [b]
+    q = 1
+    c = {
+      a0 = 1,
+      a1 = 1
+    }
+  "
+    |> tom.parse
+  assert gsc.rebase(base, t1) == Ok(expected)
+}
+
+pub fn rebase_04_test() {
+  let assert Ok(base) =
+    "
+    [wibble]
+    wobble = {
+      a0 = [1,2,3]
+    }
+  "
+    |> tom.parse
+  let assert Ok(t1) =
+    "
+    [b]
+    c = {
+      _base_ = \"wibble.wobble\",
+      a0 = [3,4,5]
+    }
+  "
+    |> tom.parse
+  let assert Ok(expected) =
+    "
+    [b]
+    c = {
+      a0 = [1,2,3,3,4,5]
+    }
+  "
+    |> tom.parse
+  assert gsc.rebase(base, t1) == Ok(expected)
+}
+
+pub fn rebase_05_test() {
+  let assert Ok(base) =
+    "
+    [wibble]
+    wobble = {
+      a0 = {
+        x = 0,
+        y = 0
+      }
+    }
+  "
+    |> tom.parse
+  let assert Ok(t1) =
+    "
+    [b]
+    c = {
+      _base_ = \"wibble.wobble\",
+      a0 = {
+        x = 99
+      }
+    }
+  "
+    |> tom.parse
+  let assert Ok(expected) =
+    "
+    [b]
+    c = {
+      a0 = {
+        x = 99,
+        y = 0
+      }
+    }
+  "
+    |> tom.parse
   assert gsc.rebase(base, t1) == Ok(expected)
 }
 
@@ -352,7 +354,6 @@ pub fn reduce_test() {
         "a2",
         tom.Table(
           dict.from_list([
-            #("_base_", tom.String("a1")),
             #("b1", tom.Int(1)),
             #("b2", tom.Int(1)),
           ]),
@@ -362,7 +363,6 @@ pub fn reduce_test() {
         "a3",
         tom.Table(
           dict.from_list([
-            #("_base_", tom.String("a2")),
             #("b1", tom.Int(1)),
             #("b2", tom.Int(1)),
             #("b3", tom.Int(1)),
@@ -444,7 +444,6 @@ pub fn nested_array_test() {
                   "c1",
                   Table(
                     dict.from_list([
-                      #("_base_", String("a1")),
                       #("b1", Int(1)),
                       #("d1", Int(1)),
                     ]),
