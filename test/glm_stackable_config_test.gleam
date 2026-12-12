@@ -1,6 +1,7 @@
 import gleam/dict
 import gleam/list
 import gleam/result
+import gleam/set
 import gleeunit
 import glm_stackable_config as gsc
 import tom.{Array, Int, Table}
@@ -26,6 +27,7 @@ pub fn recursive_rebase_01_test() {
     y = 88
   "
     |> tom.parse
+
   let assert Ok(t1) =
     "
     [q]
@@ -35,6 +37,7 @@ pub fn recursive_rebase_01_test() {
     x = 99
   "
     |> tom.parse
+
   let assert Ok(expected) =
     "
     [q.r.s]
@@ -43,8 +46,70 @@ pub fn recursive_rebase_01_test() {
     z = 0
   "
     |> tom.parse
-  let assert Ok(rebased_base) = gsc.recursive_rebase(base, base, 0, 5)
-  assert gsc.recursive_rebase(rebased_base, t1, 0, 5) == Ok(expected)
+
+  let assert Ok(rebased_base) = gsc.rebase(base, base)
+  assert gsc.rebase(rebased_base, t1) == Ok(expected)
+}
+
+pub fn cycle_should_fail_test() {
+  let assert Ok(base) =
+    "
+    [a]
+    _base_ = \"b\"
+    a = 1
+
+    [b]
+    _base_ = \"a\"
+    b = 2
+  "
+    |> tom.parse
+  let assert Error(gsc.UnableToRebaseWithBaseCircularReference(_, _)) =
+    gsc.rebase(base, base)
+}
+
+pub fn self_cycle_should_fail_test() {
+  let assert Ok(base) =
+    "
+    [a]
+    _base_ = \"a\"
+    a = 1
+  "
+    |> tom.parse
+
+  let assert Error(gsc.UnableToRebaseWithBaseCircularReference("a", seen)) =
+    gsc.rebase(base, base)
+  assert seen == set.from_list(["a"])
+}
+
+pub fn shared_base_test() {
+  let assert Ok(base) =
+    "
+    [common]
+    a0 = 0
+
+    [c]
+    _base_ = \"common\"
+
+    [d]
+    _base_ = \"common\"
+    d0 = 1
+  "
+    |> tom.parse
+
+  let assert Ok(expected) =
+    "
+    [common]
+    a0 = 0
+
+    [c]
+    a0 = 0
+
+    [d]
+    a0 = 0
+    d0 = 1
+  "
+    |> tom.parse
+  assert gsc.rebase(base, base) == Ok(expected)
 }
 
 pub fn int_test() {
