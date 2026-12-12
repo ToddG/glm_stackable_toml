@@ -9,6 +9,44 @@ pub fn main() -> Nil {
   gleeunit.main()
 }
 
+pub fn recursive_rebase_01_test() {
+  let assert Ok(base) =
+    "
+    [a]
+    [a.b]
+    [a.b.c]
+    x = 0
+    y = 0
+    z = 0
+
+    [b]
+    [b.c]
+    [b.c.d]
+    _base_ = \"a.b.c\"
+    y = 88
+  "
+    |> tom.parse
+  let assert Ok(t1) =
+    "
+    [q]
+    [q.r]
+    [q.r.s]
+    _base_ = \"b.c.d\"
+    x = 99
+  "
+    |> tom.parse
+  let assert Ok(expected) =
+    "
+    [q.r.s]
+    x = 99
+    y = 88
+    z = 0
+  "
+    |> tom.parse
+  let assert Ok(rebased_base) = gsc.recursive_rebase(base, base, 0, 5)
+  assert gsc.recursive_rebase(rebased_base, t1, 0, 5) == Ok(expected)
+}
+
 pub fn int_test() {
   let lhs = dict.from_list([#("a", tom.Int(1))])
   let rhs = dict.from_list([#("a", tom.Int(2))])
@@ -291,6 +329,35 @@ pub fn rebase_05_test() {
         y = 0
       }
     }
+  "
+    |> tom.parse
+  assert gsc.rebase(base, t1) == Ok(expected)
+}
+
+pub fn rebase_06_test() {
+  let assert Ok(base) =
+    "
+    [a]
+    [a.b]
+    [a.b.c]
+    x = 0
+    y = 0
+  "
+    |> tom.parse
+  let assert Ok(t1) =
+    "
+    [q]
+    [q.r]
+    [q.r.s]
+    _base_ = \"a.b.c\"
+    x = 99
+  "
+    |> tom.parse
+  let assert Ok(expected) =
+    "
+    [q.r.s]
+    x = 99
+    y = 0
   "
     |> tom.parse
   assert gsc.rebase(base, t1) == Ok(expected)

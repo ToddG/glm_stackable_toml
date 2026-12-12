@@ -13,6 +13,7 @@ pub type StackableError {
   UnableToRebaseTableNothingFound(String, List(String))
   UnableToRebaseNothingFound(String, Dict(String, Toml))
   UnableToRebaseNothingFoundForTempKey(String, Nil)
+  UnableToRebaseMaxCountExceeded(Int, Int)
 }
 
 /// merge old and new dictionaries with the following custom rules:
@@ -52,6 +53,33 @@ fn merge_tomls(old: Toml, new: Toml) -> Toml {
   }
 }
 
+/// Walk the graph to a depth of 'max' and rebase items.
+pub fn recursive_rebase(
+  old: Dict(String, Toml),
+  new: Dict(String, Toml),
+  count: Int,
+  max: Int,
+) -> Result(Dict(String, Toml), StackableError) {
+  case count < max {
+    False -> Error(UnableToRebaseMaxCountExceeded(count, max))
+    True -> {
+      // do rebase
+      use rebased <- result.try(rebase(old, new))
+      // check for changes
+      case rebased == new {
+        True -> {
+          // no changes, return
+          rebased |> Ok
+        }
+        False -> {
+          // last rebase found things to do, so try again
+          recursive_rebase(rebased, rebased, count + 1, max)
+        }
+      }
+    }
+  }
+}
+
 /// Walk the 'new' graph and search for any tables with a key="_base_"
 /// with a String value. If found, then the 'old' graph is searched
 /// for a matching Table. If one is found, then the 'new' table is
@@ -70,8 +98,16 @@ pub fn rebase(
           |> tom.get(base_toml_path |> string.split("."))
           |> result.map(fn(base_toml) {
             case base_toml {
-              Table(t) | InlineTable(t) -> {
-                merge(t, new)
+              Table(base_table) | InlineTable(base_table) -> {
+                let merged = merge(base_table, new)
+                let filtered_merged =
+                  merged
+                  |> dict.filter(fn(k, v) {
+                    !{
+                      k == const_base_path && v == base_toml_path |> tom.String
+                    }
+                  })
+                filtered_merged
               }
               _ -> {
                 logging.log(
@@ -107,11 +143,6 @@ pub fn rebase(
       new
     }
   }
-
-  // ensure the new dict does not have a _base_ field after this point
-  let new =
-    new
-    |> dict.filter(fn(k, _v) { k != const_base_path })
 
   // recurse the rest of the fields of the new dict
   new
