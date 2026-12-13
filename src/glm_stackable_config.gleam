@@ -31,8 +31,18 @@ pub fn toml_to_json(t: tom.Toml) -> json.Json {
   case t {
     tom.Int(v) -> json.int(v)
     tom.Float(v) -> json.float(v)
-    tom.Infinity(_) -> json.null()
-    tom.Nan(_) -> json.null()
+    tom.Infinity(sign) -> {
+      case sign {
+        tom.Positive -> "+inf" |> json.string
+        tom.Negative -> "-inf" |> json.string
+      }
+    }
+    tom.Nan(sign) -> {
+      case sign {
+        tom.Positive -> "+nan" |> json.string
+        tom.Negative -> "-nan" |> json.string
+      }
+    }
     tom.Bool(v) -> json.bool(v)
     String(v) -> json.string(v)
     tom.Date(date) -> {
