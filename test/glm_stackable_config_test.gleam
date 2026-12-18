@@ -4,7 +4,7 @@ import gleam/result
 import gleam/set
 import gleeunit
 import glm_stackable_config as gsc
-import tom.{Array, Int, Table}
+import tom.{type Toml, Array, Int, Table}
 
 pub fn main() -> Nil {
   gleeunit.main()
@@ -589,4 +589,238 @@ pub fn nested_array_test() {
       ]
       |> dict.from_list,
     )
+}
+
+// ---------------------------------------------------------------------------
+// A chain a -> b -> c where every level contributes to the same array.
+// Each ancestor's elements must appear exactly ONCE in the derived table,
+// and re-running rebase over already-resolved output must not grow arrays
+// ---------------------------------------------------------------------------
+pub fn chained_base_arrays_concatenated_exactly_once_test() {
+  let assert Ok(base) =
+    "
+    [a]
+    resources = [1, 2]
+
+    [b]
+    _base_ = \"a\"
+    resources = [3]
+
+    [c]
+    _base_ = \"b\"
+    resources = [4]
+  "
+    |> tom.parse
+
+  let assert Ok(expected) =
+    "
+    [a]
+    resources = [1, 2]
+
+    [b]
+    resources = [1, 2, 3]
+
+    [c]
+    resources = [1, 2, 3, 4]
+  "
+    |> tom.parse
+
+  let assert Ok(rebased) = gsc.rebase(base, base)
+  assert rebased == expected
+
+  // assert that a second pass is now a strict no-op.
+  let assert Ok(rebased_again) = gsc.rebase(rebased, rebased)
+  assert rebased_again == expected
+}
+
+// ---------------------------------------------------------------------------
+// Same guarantee for arrays of tables, since merge_tomls also concatenates
+// ArrayOfTables with list.append.
+// ---------------------------------------------------------------------------
+pub fn chained_base_array_of_tables_concatenated_exactly_once_test() {
+  let assert Ok(base) =
+    "
+    [pool]
+    workers = [{ name = \"w1\" }]
+
+    [team]
+    _base_ = \"pool\"
+    workers = [{ name = \"w2\" }]
+
+    [org]
+    _base_ = \"team\"
+    workers = [{ name = \"w3\" }]
+  "
+    |> tom.parse
+
+  let assert Ok(expected) =
+    "
+    [pool]
+    workers = [{ name = \"w1\" }]
+
+    [team]
+    workers = [{ name = \"w1\" }, { name = \"w2\" }]
+
+    [org]
+    workers = [{ name = \"w1\" }, { name = \"w2\" }, { name = \"w3\" }]
+  "
+    |> tom.parse
+
+  let assert Ok(rebased) = gsc.rebase(base, base)
+  assert rebased == expected
+
+  let assert Ok(rebased_again) = gsc.rebase(rebased, rebased)
+  assert rebased_again == expected
+}
+
+// ---------------------------------------------------------------------------
+// Diamond inheritance: two siblings derive from the same base. Each sibling
+// must inherit the base's array exactly once, and the shared base itself
+// must stay untouched.
+// ---------------------------------------------------------------------------
+pub fn diamond_shared_base_arrays_inherited_once_test() {
+  let assert Ok(base) =
+    "
+    [common]
+    items = [0]
+
+    [left]
+    _base_ = \"common\"
+    items = [1]
+
+    [right]
+    _base_ = \"common\"
+    items = [2]
+  "
+    |> tom.parse
+
+  let assert Ok(expected) =
+    "
+    [common]
+    items = [0]
+
+    [left]
+    items = [0, 1]
+
+    [right]
+    items = [0, 2]
+  "
+    |> tom.parse
+
+  let assert Ok(rebased) = gsc.rebase(base, base)
+  assert rebased == expected
+}
+
+// ---------------------------------------------------------------------------
+// Deep chain (4 levels) resolved transitively in one pass, plus the global
+// invariant that a fully rebased document contains no _base_ references
+// anywhere (top level, nested tables, arrays, or arrays of tables).
+// ---------------------------------------------------------------------------
+pub fn deep_chain_resolves_and_leaves_no_base_references_test() {
+  let assert Ok(base) =
+    "
+    [l1]
+    v1 = 1
+    items = [1]
+
+    [l2]
+    _base_ = \"l1\"
+    v2 = 2
+    items = [2]
+
+    [l3]
+    _base_ = \"l2\"
+    v3 = 3
+    items = [3]
+
+    [l4]
+    _base_ = \"l3\"
+    v4 = 4
+    items = [4]
+  "
+    |> tom.parse
+
+  let assert Ok(rebased) = gsc.rebase(base, base)
+
+  // The deepest level sees the full chain, each element exactly once.
+  let assert Ok(expected) =
+    "
+    [l4]
+    v1 = 1
+    v2 = 2
+    v3 = 3
+    v4 = 4
+    items = [1, 2, 3, 4]
+  "
+    |> tom.parse
+
+  let assert Ok(Table(l4)) = dict.get(rebased, "l4")
+  let assert Ok(Table(expected_l4)) = dict.get(expected, "l4")
+  assert l4 == expected_l4
+
+  // No _base_ key survives anywhere in the resolved document.
+  assert !contains_base_reference(Table(rebased))
+}
+
+fn contains_base_reference(toml_value: Toml) -> Bool {
+  case toml_value {
+    tom.Table(fields) | tom.InlineTable(fields) ->
+      dict.has_key(fields, gsc.const_base_path)
+      || list.any(dict.values(fields), contains_base_reference)
+    tom.Array(items) -> list.any(items, contains_base_reference)
+    tom.ArrayOfTables(tables) ->
+      list.any(tables, fn(table) { contains_base_reference(Table(table)) })
+    _ -> False
+  }
+}
+
+// ---------------------------------------------------------------------------
+// The README / glm_freebsd_cloud workflow: stack several layers with
+// list.reduce(..., merge), then rebase. Mirrors the existing reduce_test
+// but additionally asserts idempotence of an explicit second rebase over
+// already-resolved output.
+// ---------------------------------------------------------------------------
+pub fn reduce_then_rebase_is_stable_test() {
+  let assert Ok(a1) =
+    "
+    [a1]
+    b1 = 1
+    items = [1]
+  "
+    |> tom.parse
+
+  let assert Ok(a2) =
+    "
+    [a2]
+    _base_ = \"a1\"
+    b2 = 2
+    items = [2]
+  "
+    |> tom.parse
+
+  let assert Ok(a3) =
+    "
+    [a3]
+    _base_ = \"a2\"
+    b3 = 3
+    items = [3]
+  "
+    |> tom.parse
+
+  let assert Ok(m) = list.reduce([a1, a2, a3], gsc.merge)
+
+  let assert Ok(rebased) = gsc.rebase(m, m)
+
+  // Re-rebasing resolved output must be a no-op.
+  let assert Ok(rebased_again) = gsc.rebase(rebased, rebased)
+  assert rebased_again == rebased
+
+  // And the accumulated array was built exactly once along the chain.
+  let assert Ok(Table(a3_table)) = dict.get(rebased, "a3")
+  let assert Ok(Array(items)) = dict.get(a3_table, "items")
+  assert items == [Int(1), Int(2), Int(3)]
+
+  let assert Ok(Table(a3_table_again)) = dict.get(rebased_again, "a3")
+  let assert Ok(Array(items_again)) = dict.get(a3_table_again, "items")
+  assert items_again == [Int(1), Int(2), Int(3)]
 }

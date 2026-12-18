@@ -13,7 +13,6 @@ import tom.{type Toml, Array, ArrayOfTables, InlineTable, String, Table}
 pub const const_base_path = "_base_"
 
 pub type StackableError {
-  UnableToRebaseMaxCountExceeded(Int, Int)
   UnableToRebaseWithBaseCircularReference(String, Set(String))
   UnableToRebaseWithBaseCannotMergeNonTable
   UnableToRebaseWithBaseBaseNotFound(String)
@@ -125,29 +124,7 @@ pub fn rebase(
   old: Dict(String, Toml),
   new: Dict(String, Toml),
 ) -> Result(Dict(String, Toml), StackableError) {
-  recursive_rebase(old, new, 0, default_max_rebase_count)
-}
-
-/// Walk the graph to a depth of 'max' and rebase items.
-pub fn recursive_rebase(
-  old: Dict(String, Toml),
-  new: Dict(String, Toml),
-  count: Int,
-  max: Int,
-) -> Result(Dict(String, Toml), StackableError) {
-  case count < max {
-    False -> Error(UnableToRebaseMaxCountExceeded(count, max))
-    True -> {
-      // One pass over the graph, starting a fresh resolution chain.
-      // `seen` is local to a single pass: bases resolved in earlier
-      // passes are not on the current chain.
-      use rebased <- result.try(do_rebase(old, new, set.new()))
-      case rebased == new {
-        True -> Ok(rebased)
-        False -> recursive_rebase(rebased, rebased, count + 1, max)
-      }
-    }
-  }
+  do_rebase(old, new, set.new())
 }
 
 /// One rebase pass over `new`.
